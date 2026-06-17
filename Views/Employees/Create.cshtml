@@ -1,0 +1,103 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Add Employee";
+}
+
+<div id="create" x-data="empForm()">
+    <a class="btn btn-outline-secondary btn-sm mb-3" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a>
+    <div class="card border-0 shadow-sm" style="max-width:700px">
+        <div class="card-header bg-white"><h5 class="mb-0">Add Employee</h5></div>
+        <div class="card-body">
+            <div id="error" class="alert alert-danger d-none"></div>
+            <form @@submit.prevent="submit">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Full Name *</label>
+                        <input type="text" class="form-control" x-model="form.name" required />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Email *</label>
+                        <input type="email" class="form-control" x-model="form.email" required />
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Phone</label>
+                        <input type="text" class="form-control" x-model="form.phone" />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Hire Date *</label>
+                        <input type="date" class="form-control" x-model="form.hireDate" required />
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Position *</label>
+                        <select class="form-select" x-model="form.position" required>
+                            <option value="">Select position...</option>
+                            <option>CEO/GM</option>
+                            <option>Secretary</option>
+                            <option>HR</option>
+                            <option>Employee</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Department *</label>
+                        <input type="text" class="form-control" x-model="form.department" placeholder="e.g. Operations, Sales, Finance" required list="deptList" />
+                        <datalist id="deptList">
+                            <template x-for="d in departments" :key="d"><option :value="d"></option></template>
+                        </datalist>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Reports To</label>
+                        <select class="form-select" x-model="form.reportsToId">
+                            <option value="">None (top-level)</option>
+                            <template x-for="e in employees" :key="e.id">
+                                <option :value="e.id" x-text="e.name + ' — ' + e.position"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Address</label>
+                        <input type="text" class="form-control" x-model="form.address" />
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" :disabled="loading" x-text="loading ? 'Saving...' : 'Save Employee'"></button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function empForm() {
+    return {
+        form: { name:'', email:'', phone:'', position:'', department:'', reportsToId:null, address:'', hireDate:'' },
+        employees: [], departments: [],
+        loading: false,
+        async init() {
+            this.form.hireDate = new Date().toISOString().split('T')[0];
+            const [empData, deptData] = await Promise.all([
+                API.get('/api/employees?pageSize=500'),
+                API.get('/api/employees/departments')
+            ]);
+            this.employees = empData?.items || [];
+            this.departments = deptData || [];
+        },
+        async submit() {
+            this.loading = true;
+            const err = document.getElementById('error');
+            err.classList.add('d-none');
+            try {
+                if (this.form.reportsToId === '') this.form.reportsToId = null;
+                await API.post('/api/employees', this.form);
+                window.location.href = '/EmployeesMvc';
+            } catch(ex) { err.textContent = ex.message; err.classList.remove('d-none'); }
+            finally { this.loading = false; }
+        }
+    };
+}
+document.addEventListener('DOMContentLoaded', initUser);
+</script>}

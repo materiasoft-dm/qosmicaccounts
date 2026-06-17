@@ -1,0 +1,55 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Revenue Report";
+}
+<a class="btn btn-outline-secondary btn-sm mb-3" asp-action="Index"><i class="bi bi-arrow-left"></i> Back to Reports</a>
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Revenue by Month</h5>
+        <div class="d-flex gap-2 align-items-center">
+            <label class="form-label mb-0 me-2">Year:</label>
+            <select class="form-select form-select-sm" style="width:auto" id="yearSelect"></select>
+        </div>
+    </div>
+    <div class="card-body">
+        <canvas id="chart" height="100"></canvas>
+        <table class="table table-hover mt-4 mb-0">
+            <thead><tr><th>Month</th><th class="text-end">Revenue</th></tr></thead>
+            <tbody id="tableBody"></tbody>
+            <tfoot class="table-light"><tr><th>Total</th><th class="text-end" id="totalRow"></th></tr></tfoot>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', initUser);
+const year = new Date().getFullYear();
+const sel = document.getElementById('yearSelect');
+for (let y = year; y >= year - 5; y--) sel.innerHTML += `<option value="${y}"${y===year?' selected':''}>${y}</option>`;
+
+let chart;
+async function load(year) {
+    const data = await API.get('/api/reports/revenue?year=' + year);
+    if (!data) return;
+    const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const totals = data.map(r => r.total);
+    const grand = totals.reduce((s, v) => s + v, 0);
+
+    if (chart) chart.destroy();
+    chart = new Chart(document.getElementById('chart'), {
+        type: 'bar',
+        data: { labels: months, datasets: [{ label: 'Revenue', data: totals, backgroundColor: '#198754' }] },
+        options: { responsive: true, plugins: { legend: { display: false } } }
+    });
+
+    const monthsShort = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    document.getElementById('tableBody').innerHTML = data.map((r, i) =>
+        `<tr><td>${monthsShort[i]}</td><td class="text-end fw-semibold">${API.formatCurrency(r.total)}</td></tr>`
+    ).join('');
+    document.getElementById('totalRow').textContent = API.formatCurrency(grand);
+}
+sel.onchange = () => load(parseInt(sel.value));
+load(year);
+</script>}

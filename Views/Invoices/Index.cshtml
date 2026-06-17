@@ -1,0 +1,93 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Invoices";
+}
+
+<div id="invoices">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h4>Invoices <span class="badge bg-secondary" id="totalCount"></span></h4>
+        <a class="btn btn-primary btn-sm" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>New Invoice</a>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+            <div class="row g-2 mb-3">
+                <div class="col-md-3">
+                    <select class="form-select" id="statusFilter">
+                        <option value="">All Statuses</option>
+                        <option value="Draft">Draft</option>
+                        <option value="Sent">Sent</option>
+                        <option value="Paid">Paid</option>
+                        <option value="Overdue">Overdue</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <input type="date" class="form-control" id="fromFilter" placeholder="From" />
+                </div>
+                <div class="col-md-3">
+                    <input type="date" class="form-control" id="toFilter" placeholder="To" />
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>Invoice #</th><th>Customer</th><th>Amount</th><th>Status</th><th>Due Date</th><th>Actions</th></tr></thead>
+                    <tbody id="listBody"></tbody>
+                </table>
+            </div>
+            <nav><ul class="pagination justify-content-end mt-3" id="pagination"></ul></nav>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener('DOMContentLoaded', initUser);
+let currentPage = 1;
+
+async function load(page = 1) {
+    currentPage = page;
+    const status = document.getElementById('statusFilter').value;
+    const from = document.getElementById('fromFilter').value;
+    const to = document.getElementById('toFilter').value;
+    const params = new URLSearchParams({ page, status, from, to }).toString();
+    const data = await API.get('/api/invoices?' + params);
+    if (!data) return;
+
+    document.getElementById('totalCount').textContent = data.totalCount;
+    const tb = document.getElementById('listBody');
+    if (data.items.length === 0) { tb.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">No invoices found</td></tr>'; return; }
+
+    tb.innerHTML = data.items.map(i => `<tr>
+        <td><a href="/Invoices/Detail/${i.id}">${i.invoiceNumber}</a></td>
+        <td>${i.customer?.name || '-'}</td>
+        <td>${API.formatCurrency(i.amount)}</td>
+        <td><span class="${API.statusClass(i.status).replace('badge ','')}">${i.status}</span></td>
+        <td>${API.formatDate(i.dueDate)}</td>
+        <td>
+            <a href="/Invoices/Detail/${i.id}" class="btn btn-outline-primary btn-sm">View</a>
+            ${i.status === 'Draft' ? `<button class="btn btn-success btn-sm ms-1" onclick="markSent('${i.id}')">Send</button>` : ''}
+        </td>
+    </tr>`).join('');
+
+    renderPagination(data);
+}
+
+function renderPagination(data) {
+    const ul = document.getElementById('pagination');
+    let html = '';
+    for (let i = 1; i <= data.totalPages; i++)
+        html += `<li class="page-item${i===data.page?' active':''}"><a class="page-link" href="#" data-page="${i}">${i}</a></li>`;
+    ul.innerHTML = html;
+    ul.querySelectorAll('.page-link').forEach(a => a.onclick = e => { e.preventDefault(); load(parseInt(a.dataset.page)); });
+}
+
+async function markSent(id) {
+    await API.patch('/api/invoices/' + id + '/status', { status: 'Sent' });
+    load(currentPage);
+}
+
+document.getElementById('statusFilter').onchange = () => load(1);
+document.getElementById('fromFilter').onchange = () => load(1);
+document.getElementById('toFilter').onchange = () => load(1);
+load();
+</script>}

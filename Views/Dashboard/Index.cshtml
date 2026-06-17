@@ -1,0 +1,118 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Dashboard";
+}
+<script>window.noAuth = false;</script>
+
+<div id="dashboard">
+    <div class="row g-4 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-bold">Revenue Today</div>
+                    <h3 class="mb-0" id="statToday">...</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-bold">This Month</div>
+                    <h3 class="mb-0" id="statMonth">...</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-bold">YTD Revenue</div>
+                    <h3 class="mb-0" id="statYTD">...</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-bold">Outstanding</div>
+                    <h3 class="mb-0" id="statOutstanding">...</h3>
+                    <span class="badge bg-danger mt-1" id="statOutstandingCount"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white"><h5 class="mb-0">Revenue This Year</h5></div>
+                <div class="card-body">
+                    <canvas id="revenueChart" height="120"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white"><h5 class="mb-0">Recent PaymentsMvc</h5></div>
+                <div class="card-body p-0">
+                    <div id="recentPaymentsMvc" class="list-group list-group-flush"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mt-2">
+        <div class="col-md-4">
+            <a class="card border-0 shadow-sm text-decoration-none text-dark" asp-controller="CustomersMvc" asp-action="Create">
+                <div class="card-body text-center"><i class="bi bi-person-plus fs-1 text-primary"></i><h6 class="mt-2 mb-0">Add Customer</h6></div>
+            </a>
+        </div>
+        <div class="col-md-4">
+            <a class="card border-0 shadow-sm text-decoration-none text-dark" asp-controller="InvoicesMvc" asp-action="Create">
+                <div class="card-body text-center"><i class="bi bi-file-earmark-plus fs-1 text-success"></i><h6 class="mt-2 mb-0">New Invoice</h6></div>
+            </a>
+        </div>
+        <div class="col-md-4">
+            <a class="card border-0 shadow-sm text-decoration-none text-dark" asp-controller="PaymentsMvc" asp-action="Create">
+                <div class="card-body text-center"><i class="bi bi-cash-stack fs-1 text-warning"></i><h6 class="mt-2 mb-0">Record Payment</h6></div>
+            </a>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', initUser);
+
+async function load() {
+    const stats = await API.get('/api/dashboard/stats');
+    if (!stats) return;
+    document.getElementById('statToday').textContent = API.formatCurrency(stats.paymentsToday);
+    document.getElementById('statMonth').textContent = API.formatCurrency(stats.paymentsThisMonth);
+    document.getElementById('statYTD').textContent = API.formatCurrency(stats.paymentsYTD);
+    document.getElementById('statOutstanding').textContent = API.formatCurrency(stats.outstandingTotal);
+    document.getElementById('statOutstandingCount').textContent = stats.outstandingCount + ' unpaid';
+
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const revenue = await API.get('/api/dashboard/revenue/' + new Date().getFullYear());
+    new Chart(document.getElementById('revenueChart'), {
+        type: 'bar',
+        data: {
+            labels: months,
+            datasets: [{ label: 'Revenue', data: revenue.map(r => r.total), backgroundColor: '#0d6efd' }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } } }
+    });
+
+    const rp = document.getElementById('recentPaymentsMvc');
+    if (stats.recentPaymentsMvc.length === 0) { rp.innerHTML = '<div class="p-3 text-muted">No recent payments</div>'; return; }
+    stats.recentPaymentsMvc.forEach(p => {
+        rp.innerHTML += `<div class="list-group-item d-flex justify-content-between align-items-center">
+            <div><div class="fw-bold">${p.customerName}</div><small class="text-muted">${API.formatDate(p.createdAt)}</small></div>
+            <div><span class="badge ${p.paymentMethod==='Stripe'?'bg-primary':'bg-secondary'}">${p.paymentMethod}</span>
+            <span class="fw-bold ms-2">${API.formatCurrency(p.amount)}</span></div>
+        </div>`;
+    });
+}
+load();
+</script>}

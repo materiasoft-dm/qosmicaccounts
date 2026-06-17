@@ -1,0 +1,90 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Customer Detail";
+    var customerId = ViewData["CustomerId"];
+}
+
+<div id="detail" x-data="{ customer: null, invoices: [], payments: [], loading: true }" x-init="await loadCustomer()">
+    <template x-if="loading"><div class="text-center py-5"><div class="spinner-border"></div></div></template>
+    <template x-if="!loading && customer">
+    <div>
+        <a class="btn btn-outline-secondary btn-sm mb-3" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a>
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <h5 x-text="customer.name"></h5>
+                        <p class="text-muted mb-1" x-text="customer.email"></p>
+                        <p class="text-muted mb-1" x-text="customer.phone || '-'"></p>
+                        <p class="text-muted small" x-text="customer.address || ''"></p>
+                        <hr />
+                        <p class="small mb-1"><strong>Assigned Agent:</strong>
+                            <span x-if="customer.agent"><a :href="`/EmployeesMvc/Detail/${customer.agent.id}`" x-text="customer.agent.name"></a></span>
+                            <span x-if="!customer.agent" class="text-muted">Unassigned</span>
+                        </p>
+                        <div class="d-flex gap-2">
+                            <a :href="`/CustomersMvc/Edit/${customerId}`" class="btn btn-outline-primary btn-sm">Edit</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-8">
+                <ul class="nav nav-tabs mb-3">
+                    <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#invoices">Invoices</a></li>
+                    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#payments">Payments</a></li>
+                </ul>
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="invoices">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead><tr><th>Invoice #</th><th>Amount</th><th>Status</th><th>Due Date</th></tr></thead>
+                                <tbody>
+                                <template x-for="inv in invoices" :key="inv.id">
+                                    <tr>
+                                        <td><a :href="`/Invoices/Detail/${inv.id}`" x-text="inv.invoiceNumber"></a></td>
+                                        <td x-text="API.formatCurrency(inv.amount)"></td>
+                                        <td><span :class="API.statusClass(inv.status)" x-text="inv.status"></span></td>
+                                        <td x-text="API.formatDate(inv.dueDate)"></td>
+                                    </tr>
+                                </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="payments">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th></tr></thead>
+                                <tbody>
+                                <template x-for="pay in payments" :key="pay.id">
+                                    <tr>
+                                        <td x-text="API.formatDate(pay.createdAt)"></td>
+                                        <td x-text="API.formatCurrency(pay.amount)"></td>
+                                        <td><span :class="API.methodClass(pay.paymentMethod)" x-text="pay.paymentMethod"></span></td>
+                                        <td x-text="pay.reference || '-'"></td>
+                                    </tr>
+                                </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    </template>
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener('DOMContentLoaded', initUser);
+async function loadCustomer() {
+    const customerId = '@customerId';
+    const customer = await API.get(`/api/customers/${customerId}`);
+    if (!customer) return;
+    const invData = await API.get(`/api/invoices?customerId=${customerId}&pageSize=50`);
+    document.querySelector('[x-data]').__x.$data.customer = customer;
+    document.querySelector('[x-data]').__x.$data.invoices = invData?.items || [];
+    document.querySelector('[x-data]').__x.$data.loading = false;
+}
+</script>}

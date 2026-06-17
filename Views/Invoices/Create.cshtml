@@ -1,0 +1,66 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Create Invoice";
+}
+<div id="create" x-data="invoiceForm()">
+    <a class="btn btn-outline-secondary btn-sm mb-3" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a>
+    <div class="card border-0 shadow-sm" style="max-width:700px">
+        <div class="card-header bg-white"><h5 class="mb-0">New Invoice</h5></div>
+        <div class="card-body">
+            <div id="error" class="alert alert-danger d-none"></div>
+            <form @@submit.prevent="submit">
+                <div class="mb-3">
+                    <label class="form-label">Customer *</label>
+                    <select class="form-select" x-model="form.customerId" required>
+                        <option value="">Select customer...</option>
+                        <template x-for="c in customers" :key="c.id">
+                            <option :value="c.id" x-text="c.name + ' (' + c.email + ')'"></option>
+                        </template>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Description *</label>
+                    <input type="text" class="form-control" x-model="form.description" placeholder="e.g. Accounting services - June 2026" required />
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Amount ($) *</label>
+                        <input type="number" class="form-control" x-model.number="form.amount" step="0.01" min="0" required />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Due Date *</label>
+                        <input type="date" class="form-control" x-model="form.dueDate" :min="today" required />
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" :disabled="loading" x-text="loading ? 'Creating...' : 'Create Invoice'"></button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function invoiceForm() {
+    return {
+        form: { customerId:'', description:'', amount:null, dueDate:'' },
+        customers: [],
+        loading: false,
+        today: new Date().toISOString().split('T')[0],
+        async init() {
+            const data = await API.get('/api/customers?pageSize=500');
+            this.customers = data?.items || [];
+        },
+        async submit() {
+            this.loading = true;
+            const err = document.getElementById('error');
+            err.classList.add('d-none');
+            try {
+                const inv = await API.post('/api/invoices', this.form);
+                window.location.href = '/Invoices/Detail/' + inv.id;
+            } catch(ex) { err.textContent = ex.message; err.classList.remove('d-none'); }
+            finally { this.loading = false; }
+        }
+    };
+}
+document.addEventListener('DOMContentLoaded', initUser);
+</script>}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <Playwright>
+    <BrowserName>chromium</BrowserName>
+    <LaunchOptions>
+      <ExecutablePath>C:\Users\markj\AppData\Local\ms-playwright\chromium-1223\chrome-win64\chrome.exe</ExecutablePath>
+    </LaunchOptions>
+  </Playwright>
+</RunSettings>

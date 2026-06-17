@@ -1,0 +1,73 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "PaymentsMvc";
+}
+
+<div id="payments">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h4>PaymentsMvc <span class="badge bg-secondary" id="totalCount"></span></h4>
+        <a class="btn btn-primary btn-sm" asp-controller="PaymentsMvc" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>Record Payment</a>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+            <div class="row g-2 mb-3">
+                <div class="col-md-3"><input type="text" class="form-control" id="customerSearch" placeholder="Customer name..." /></div>
+                <div class="col-md-3"><input type="date" class="form-control" id="fromFilter" /></div>
+                <div class="col-md-3"><input type="date" class="form-control" id="toFilter" /></div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>Date</th><th>Customer</th><th>Invoice</th><th>Amount</th><th>Method</th><th>Reference</th></tr></thead>
+                    <tbody id="listBody"></tbody>
+                </table>
+            </div>
+            <nav><ul class="pagination justify-content-end mt-3" id="pagination"></ul></nav>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener('DOMContentLoaded', initUser);
+let currentPage = 1;
+
+async function load(page = 1) {
+    currentPage = page;
+    const customer = document.getElementById('customerSearch').value;
+    const from = document.getElementById('fromFilter').value;
+    const to = document.getElementById('toFilter').value;
+    // If customer name provided, resolve to ID (simplified - filter client-side for now)
+    const params = new URLSearchParams({ page, from, to }).toString();
+    const data = await API.get('/api/payments?' + params);
+    if (!data) return;
+
+    document.getElementById('totalCount').textContent = data.totalCount;
+    const tb = document.getElementById('listBody');
+    if (data.items.length === 0) { tb.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">No payments found</td></tr>'; return; }
+
+    tb.innerHTML = data.items.map(p => `<tr>
+        <td>${API.formatDate(p.createdAt)}</td>
+        <td><a href="/Customers/Detail/${p.customer?.id}">${p.customer?.name || '-'}</a></td>
+        <td>${p.invoice ? `<a href="/Invoices/Detail/${p.invoice.id}">${p.invoice.invoiceNumber}</a>` : '-'}</td>
+        <td class="fw-bold">${API.formatCurrency(p.amount)}</td>
+        <td><span class="${API.methodClass(p.paymentMethod).replace('badge ','')}">${p.paymentMethod}</span></td>
+        <td>${p.reference || '-'}</td>
+    </tr>`).join('');
+
+    renderPagination(data);
+}
+
+function renderPagination(data) {
+    const ul = document.getElementById('pagination');
+    let html = '';
+    for (let i = 1; i <= data.totalPages; i++)
+        html += `<li class="page-item${i===data.page?' active':''}"><a class="page-link" href="#" data-page="${i}">${i}</a></li>`;
+    ul.innerHTML = html;
+    ul.querySelectorAll('.page-link').forEach(a => a.onclick = e => { e.preventDefault(); load(parseInt(a.dataset.page)); });
+}
+
+document.getElementById('fromFilter').onchange = () => load(1);
+document.getElementById('toFilter').onchange = () => load(1);
+load();
+</script>}

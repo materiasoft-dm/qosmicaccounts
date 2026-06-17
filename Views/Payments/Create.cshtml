@@ -1,0 +1,81 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Record Payment";
+}
+<div id="create" x-data="paymentForm()">
+    <a class="btn btn-outline-secondary btn-sm mb-3" asp-controller="PaymentsMvc" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a>
+    <div class="card border-0 shadow-sm" style="max-width:600px">
+        <div class="card-header bg-white"><h5 class="mb-0">Record Payment</h5></div>
+        <div class="card-body">
+            <div id="error" class="alert alert-danger d-none"></div>
+            <form @@submit.prevent="submit">
+                <div class="mb-3">
+                    <label class="form-label">Customer *</label>
+                    <select class="form-select" x-model="form.customerId" required @* @@change="loadInvoices" *@>
+                        <option value="">Select customer...</option>
+                        <template x-for="c in customers" :key="c.id">
+                            <option :value="c.id" x-text="c.name + ' (' + c.email + ')'"></option>
+                        </template>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Invoice (optional)</label>
+                    <select class="form-select" x-model="form.invoiceId">
+                        <option value="">Unallocated</option>
+                        <template x-for="inv in invoices" :key="inv.id">
+                            <option :value="inv.id" x-text="inv.invoiceNumber + ' - ' + API.formatCurrency(inv.amount) + ' (Due: ' + API.formatDate(inv.dueDate) + ')'"></option>
+                        </template>
+                    </select>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Amount ($) *</label>
+                        <input type="number" class="form-control" x-model.number="form.amount" step="0.01" min="0.01" required />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Method *</label>
+                        <select class="form-select" x-model="form.paymentMethod" required>
+                            <option>Cash</option><option>Check</option><option>Card</option><option>BankTransfer</option><option>Stripe</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Reference / Check #</label>
+                    <input type="text" class="form-control" x-model="form.reference" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Notes</label>
+                    <textarea class="form-control" x-model="form.notes" rows="2"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary" :disabled="loading" x-text="loading ? 'Recording...' : 'Record Payment'"></button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function paymentForm() {
+    return {
+        form: { customerId:'', invoiceId:null, amount:null, paymentMethod:'Cash', reference:'', notes:'' },
+        customers: [], invoices: [],
+        loading: false,
+        async init() {
+            const data = await API.get('/api/customers?pageSize=500&status=');
+            this.customers = data?.items || [];
+        },
+        async submit() {
+            this.loading = true;
+            const err = document.getElementById('error');
+            err.classList.add('d-none');
+            try {
+                if (this.form.invoiceId) this.form.invoiceId = this.form.invoiceId || null;
+                await API.post('/api/payments', this.form);
+                window.location.href = '/PaymentsMvc';
+            } catch(ex) { err.textContent = ex.message; err.classList.remove('d-none'); }
+            finally { this.loading = false; }
+        }
+    };
+}
+document.addEventListener('DOMContentLoaded', initUser);
+</script>}

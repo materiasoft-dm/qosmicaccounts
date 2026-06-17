@@ -1,0 +1,38 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Outstanding Invoices";
+}
+<a class="btn btn-outline-secondary btn-sm mb-3" asp-action="Index"><i class="bi bi-arrow-left"></i> Back to Reports</a>
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white"><h5 class="mb-0">Outstanding Invoices</h5></div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light"><tr><th>Invoice #</th><th>Customer</th><th>Amount</th><th>Due Date</th><th>Status</th></tr></thead>
+                <tbody id="listBody"></tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card-footer bg-white" id="footer"></div>
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    const data = await API.get('/api/reports/outstanding');
+    if (!data) return;
+    const tb = document.getElementById('listBody');
+    if (data.length === 0) { tb.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">All invoices are paid!</td></tr>'; return; }
+
+    tb.innerHTML = data.map(i => `<tr>
+        <td><a href="/Invoices/Detail/${i.id}">${i.invoiceNumber}</a></td>
+        <td><a href="/Customers/Detail/${i.customerId}">${i.customerName}</a></td>
+        <td class="fw-bold">${API.formatCurrency(i.amount)}</td>
+        <td>${API.formatDate(i.dueDate)}</td>
+        <td><span class="badge bg-${i.status==='Overdue'?'danger':'info'}">${i.status}</span></td>
+    </tr>`).join('');
+
+    const total = data.reduce((s, i) => s + i.amount, 0);
+    document.getElementById('footer').innerHTML = `<strong>Total Outstanding: ${API.formatCurrency(total)}</strong> (${data.length} invoices)`;
+});
+</script>}

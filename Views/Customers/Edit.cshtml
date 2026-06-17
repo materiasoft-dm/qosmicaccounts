@@ -1,0 +1,59 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Edit Customer";
+    var customerId = ViewData["CustomerId"];
+}
+<div id="edit" x-data="customerEditForm()">
+    <a class="btn btn-outline-secondary btn-sm mb-3" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a>
+    <div class="card border-0 shadow-sm" style="max-width:600px">
+        <div class="card-header bg-white"><h5 class="mb-0">Edit Customer</h5></div>
+        <div class="card-body">
+            <div id="error" class="alert alert-danger d-none"></div>
+            <form @@submit.prevent="submit">
+                <div class="mb-3"><label class="form-label">Name *</label><input type="text" class="form-control" x-model="form.name" required /></div>
+                <div class="mb-3"><label class="form-label">Email *</label><input type="email" class="form-control" x-model="form.email" required /></div>
+                <div class="mb-3"><label class="form-label">Phone</label><input type="text" class="form-control" x-model="form.phone" /></div>
+                <div class="mb-3"><label class="form-label">Address</label><textarea class="form-control" x-model="form.address" rows="2"></textarea></div>
+                <div class="mb-3">
+                    <label class="form-label">Assigned Agent</label>
+                    <select class="form-select" x-model="form.agentId">
+                        <option value="">Unassigned</option>
+                        <template x-for="e in agents" :key="e.id"><option :value="e.id" x-text="e.name + ' — ' + e.position"></option></template>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary" :disabled="loading" x-text="loading ? 'Saving...' : 'Save Changes'"></button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function customerEditForm() {
+    return {
+        form: { id:'@customerId', name:'', email:'', phone:'', address:'', agentId:'' },
+        agents: [],
+        loading: false,
+        async init() {
+            const [c, empData] = await Promise.all([
+                API.get('/api/customers/@customerId'),
+                API.get('/api/employees?pageSize=500')
+            ]);
+            if (c) { this.form = { ...c }; this.form.agentId = c.agentId || ''; }
+            this.agents = (empData?.items || []).filter(e => e.id !== '@customerId');
+        },
+        async submit() {
+            this.loading = true;
+            const err = document.getElementById('error');
+            err.classList.add('d-none');
+            try {
+                if (this.form.agentId === '') this.form.agentId = null;
+                await API.put('/api/customers/@customerId', this.form);
+                window.location.href = '/CustomersMvc';
+            } catch(ex) { err.textContent = ex.message; err.classList.remove('d-none'); }
+            finally { this.loading = false; }
+        }
+    };
+}
+document.addEventListener('DOMContentLoaded', initUser);
+</script>}

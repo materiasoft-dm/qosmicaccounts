@@ -1,0 +1,390 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Settings";
+}
+
+<div x-data="settingsApp()" x-init="init()">
+    <!-- Tabs -->
+    <ul class="nav nav-tabs mb-4" id="settingsTabs">
+        <li class="nav-item"><button class="nav-link" :class="{ active: tab === 'account' }" @@click="tab = 'account'">Account</button></li>
+        <template x-if="can('users.view')">
+            <li class="nav-item"><button class="nav-link" :class="{ active: tab === 'users' }" @@click="tab = 'users'">Users</button></li>
+        </template>
+        <template x-if="can('roles.view')">
+            <li class="nav-item"><button class="nav-link" :class="{ active: tab === 'roles' }" @@click="tab = 'roles'">Roles</button></li>
+        </template>
+    </ul>
+
+    <!-- ── Account Tab ────────────────────────────────────────────────── -->
+    <div x-show="tab === 'account'" x-cloak>
+        <div class="card border-0 shadow-sm" style="max-width:600px">
+            <div class="card-header bg-white"><h5 class="mb-0">Account</h5></div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-3">Name</dt><dd class="col-sm-9" x-text="user.name || '-'"></dd>
+                    <dt class="col-sm-3">Email</dt><dd class="col-sm-9" x-text="user.email || '-'"></dd>
+                    <dt class="col-sm-3">Role</dt><dd class="col-sm-9"><span class="badge bg-primary" x-text="user.roleName || '-'"></span></dd>
+                    <dt class="col-sm-3">Permissions</dt>
+                    <dd class="col-sm-9">
+                        <template x-if="(user.permissions || []).length === 0"><span class="text-muted">None</span></template>
+                        <template x-for="p in (user.permissions || [])" :key="p">
+                            <span class="badge bg-secondary me-1" x-text="p"></span>
+                        </template>
+                    </dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Users Tab ───────────────────────────────────────────────────── -->
+    <div x-show="tab === 'users'" x-cloak>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="mb-0">Users</h5>
+            <button class="btn btn-primary btn-sm" @@click="openUserModal()" x-show="can('users.create')">
+                <i class="bi bi-plus"></i> Add User
+            </button>
+        </div>
+
+        <!-- Search -->
+        <div class="mb-3">
+            <input type="text" class="form-control" placeholder="Search users..." x-model="userSearch" @@input.debounce.300ms="loadUsers()">
+        </div>
+
+        <!-- Users Table -->
+        <div class="card border-0 shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr><th>Name</th><th>Email</th><th>Role</th><th>Permissions</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        <template x-if="usersLoading"><tr><td colspan="5" class="text-center py-4"><div class="spinner-border"></div></td></tr></template>
+                        <template x-if="!usersLoading && users.length === 0"><tr><td colspan="5" class="text-center text-muted py-4">No users found.</td></tr></template>
+                        <template x-for="u in users" :key="u.id">
+                            <tr>
+                                <td x-text="u.name"></td>
+                                <td x-text="u.email"></td>
+                                <td><span class="badge bg-primary" x-text="u.roleName || 'No Role'"></span></td>
+                                <td>
+                                    <template x-if="u.permissions.length > 0">
+                                        <span class="text-muted small" x-text="u.permissions.length + ' permission(s)'"></span>
+                                    </template>
+                                </td>
+                                <td class="text-end">
+                                    <button class="btn btn-outline-secondary btn-sm" @@click="openUserModal(u)" x-show="can('users.edit')"><i class="bi bi-pencil"></i></button>
+                                    <button class="btn btn-outline-danger btn-sm" @@click="deleteUser(u.id)" x-show="can('users.delete') && u.id !== user.id"><i class="bi bi-trash"></i></button>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Roles Tab ───────────────────────────────────────────────────── -->
+    <div x-show="tab === 'roles'" x-cloak>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="mb-0">Roles</h5>
+            <button class="btn btn-primary btn-sm" @@click="openRoleModal()" x-show="can('roles.create')">
+                <i class="bi bi-plus"></i> Add Role
+            </button>
+        </div>
+
+        <div class="row">
+            <template x-if="rolesLoading"><div class="col-12 text-center py-5"><div class="spinner-border"></div></div></template>
+            <template x-for="role in roles" :key="role.id">
+                <div class="col-md-6 col-lg-4 mb-3">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+                            <div>
+                                <strong x-text="role.displayName"></strong>
+                                <template x-if="role.isSystem"><span class="badge bg-dark ms-2">System</span></template>
+                            </div>
+                            <div>
+                                <button class="btn btn-outline-secondary btn-sm" @@click="openRoleModal(role)" x-show="can('roles.edit') && !role.isSystem"><i class="bi bi-pencil"></i></button>
+                                <button class="btn btn-outline-danger btn-sm" @@click="deleteRole(role.id)" x-show="can('roles.delete') && !role.isSystem && role.usersCount === 0"><i class="bi bi-trash"></i></button>
+                            </div>
+                        </div>
+                        <div class="card-body py-2">
+                            <p class="small text-muted mb-2" x-text="role.description || 'No description'"></p>
+                            <div class="d-flex flex-wrap gap-1">
+                                <template x-for="p in role.permissions" :key="p">
+                                    <span class="badge bg-light text-dark border" x-text="p"></span>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </div>
+
+    <!-- ── User Modal ─────────────────────────────────────────────────── -->
+    <div class="modal fade" id="userModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content" x-if="tab === 'users' || tab === 'account'">
+                <div class="modal-header">
+                    <h5 class="modal-title" x-text="editingUser?.id ? 'Edit User' : 'Add User'"></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="userError" class="alert alert-danger d-none"></div>
+                    <div class="mb-3">
+                        <label class="form-label">Name *</label>
+                        <input type="text" class="form-control" x-model="userForm.name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Email *</label>
+                        <input type="email" class="form-control" x-model="userForm.email" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" x-text="editingUser?.id ? 'New Password (leave blank to keep)' : 'Password *'"></label>
+                        <input type="password" class="form-control" x-model="userForm.password">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Role</label>
+                        <select class="form-select" x-model="userForm.roleId">
+                            <option value="">No Role</option>
+                            <template x-for="r in roles" :key="r.id">
+                                <option :value="r.id" x-text="r.displayName + ' (' + r.name + ')'"></option>
+                            </template>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" @@click="saveUser()" :disabled="saving">
+                        <span x-text="saving ? 'Saving...' : 'Save'"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Role Modal ─────────────────────────────────────────────────── -->
+    <div class="modal fade" id="roleModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" x-text="editingRole?.id ? 'Edit Role' : 'Add Role'"></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="roleError" class="alert alert-danger d-none"></div>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Name (code) *</label>
+                            <input type="text" class="form-control" x-model="roleForm.name" placeholder="e.g. Manager" :disabled="editingRole?.id">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Display Name *</label>
+                            <input type="text" class="form-control" x-model="roleForm.displayName" placeholder="e.g. Manager">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <input type="text" class="form-control" x-model="roleForm.description" placeholder="Optional description">
+                    </div>
+
+                    <label class="form-label fw-bold">Permissions</label>
+                    <div class="border rounded p-3" style="max-height:350px;overflow-y:auto">
+                        <template x-for="cat in permissionCategories" :key="cat">
+                            <div class="mb-3">
+                                <h6 class="text-uppercase text-muted small fw-bold mb-2" x-text="cat"></h6>
+                                <template x-for="p in permissionsByCategory(cat)" :key="p.key">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" :id="'perm_' + p.key"
+                                            :checked="roleForm.permissions.includes(p.key)"
+                                            @@change="togglePermission(p.key)">
+                                        <label class="form-check-label" :for="'perm_' + p.key">
+                                            <span x-text="p.name"></span>
+                                            <span class="text-muted small" x-text="'(' + p.key + ')'"></span>
+                                        </label>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" @@click="saveRole()" :disabled="saving">
+                        <span x-text="saving ? 'Saving...' : 'Save'"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+async function settingsApp() {
+    return {
+        tab: 'account',
+        user: {},
+        users: [],
+        roles: [],
+        permissions: [],
+        usersLoading: false,
+        rolesLoading: false,
+        saving: false,
+        userSearch: '',
+        editingUser: null,
+        editingRole: null,
+        userForm: { name: '', email: '', password: '', roleId: '' },
+        roleForm: { name: '', displayName: '', description: '', permissions: [] },
+
+        get permissionCategories() {
+            return [...new Set(this.permissions.map(p => p.category))].sort();
+        },
+
+        permissionsByCategory(cat) {
+            return this.permissions.filter(p => p.category === cat).sort((a, b) => a.sortOrder - b.sortOrder);
+        },
+
+        async init() {
+            // Load current user from localStorage
+            this.user = JSON.parse(localStorage.getItem('user') || '{}');
+            // Load permissions
+            const stored = localStorage.getItem('permissions');
+            if (stored) { try { this.user.permissions = JSON.parse(stored); } catch {} }
+
+            // Fetch fresh user data (with permissions)
+            try {
+                const me = await API.get('/api/auth/me');
+                if (me) {
+                    this.user = me;
+                    localStorage.setItem('user', JSON.stringify(me));
+                    localStorage.setItem('permissions', JSON.stringify(me.permissions || []));
+                }
+            } catch {}
+
+            // Load roles and permissions for dropdowns/modals
+            await this.loadRoles();
+
+            // Auto-open users tab if coming from nav
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('tab') === 'users') this.tab = 'users';
+        },
+
+        can(key) {
+            const user = JSON.parse(localStorage.getItem('user') || '{}');
+            if (user.role === 'Admin') return true;
+            const perms = JSON.parse(localStorage.getItem('permissions') || '[]');
+            return perms.includes(key);
+        },
+
+        // ── Users ─────────────────────────────────────────────────────
+
+        async loadUsers() {
+            this.usersLoading = true;
+            try {
+                const res = await API.get('/api/auth/users?search=' + encodeURIComponent(this.userSearch || ''));
+                this.users = res?.items || [];
+            } catch { this.users = []; }
+            this.usersLoading = false;
+        },
+
+        openUserModal(u = null) {
+            this.editingUser = u;
+            this.userForm = { name: u?.name || '', email: u?.email || '', password: '', roleId: u?.roleId || '' };
+            new bootstrap.Modal(document.getElementById('userModal')).show();
+        },
+
+        async saveUser() {
+            this.saving = true;
+            const err = document.getElementById('userError');
+            err.classList.add('d-none');
+            try {
+                const payload = { name: this.userForm.name, email: this.userForm.email, roleId: this.userForm.roleId || null };
+                if (this.userForm.password) {
+                    // Creating new user needs password; editing just omits it
+                    payload.password = this.userForm.password;
+                }
+                if (this.editingUser?.id) {
+                    await API.put('/api/auth/users/' + this.editingUser.id, payload);
+                } else {
+                    await API.post('/api/auth/users', payload);
+                }
+                bootstrap.Modal.getInstance(document.getElementById('userModal')).hide();
+                await this.loadUsers();
+            } catch(ex) { err.textContent = ex.message; err.classList.remove('d-none'); }
+            finally { this.saving = false; }
+        },
+
+        async deleteUser(id) {
+            if (!confirm('Delete this user?')) return;
+            await API.del('/api/auth/users/' + id);
+            await this.loadUsers();
+        },
+
+        // ── Roles ─────────────────────────────────────────────────────
+
+        async loadRoles() {
+            this.rolesLoading = true;
+            try {
+                const [rolesData, permsData] = await Promise.all([
+                    API.get('/api/auth/roles'),
+                    API.get('/api/auth/permissions')
+                ]);
+                this.roles = rolesData || [];
+                this.permissions = permsData || [];
+            } catch { this.roles = []; }
+            this.rolesLoading = false;
+        },
+
+        openRoleModal(r = null) {
+            this.editingRole = r;
+            this.roleForm = {
+                name: r?.name || '',
+                displayName: r?.displayName || '',
+                description: r?.description || '',
+                permissions: r?.permissions ? [...r.permissions] : []
+            };
+            new bootstrap.Modal(document.getElementById('roleModal')).show();
+        },
+
+        togglePermission(key) {
+            const i = this.roleForm.permissions.indexOf(key);
+            if (i >= 0) this.roleForm.permissions.splice(i, 1);
+            else this.roleForm.permissions.push(key);
+        },
+
+        async saveRole() {
+            this.saving = true;
+            const err = document.getElementById('roleError');
+            err.classList.add('d-none');
+            try {
+                const payload = {
+                    displayName: this.roleForm.displayName,
+                    description: this.roleForm.description,
+                    permissionKeys: this.roleForm.permissions
+                };
+                if (this.editingRole?.id) {
+                    await API.put('/api/auth/roles/' + this.editingRole.id, payload);
+                } else {
+                    await API.post('/api/auth/roles', { ...payload, name: this.roleForm.name });
+                }
+                bootstrap.Modal.getInstance(document.getElementById('roleModal')).hide();
+                await this.loadRoles();
+            } catch(ex) { err.textContent = ex.message; err.classList.remove('d-none'); }
+            finally { this.saving = false; }
+        },
+
+        async deleteRole(id) {
+            if (!confirm('Delete this role? Users assigned to it will lose their role.')) return;
+            const res = await API.del('/api/auth/roles/' + id);
+            if (!res.ok) { alert('Cannot delete: role has assigned users or is a system role.'); return; }
+            await this.loadRoles();
+        }
+    };
+}
+</script>
+}
+
+<style>
+[x-cloak] { display: none !important; }
+</style>
+}

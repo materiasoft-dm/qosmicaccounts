@@ -1,0 +1,101 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Employees";
+}
+
+<div id="employees">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h4>Employees <span class="badge bg-secondary" id="totalCount"></span></h4>
+        <a class="btn btn-primary btn-sm" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>Add Employee</a>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+            <div class="row g-2 mb-3">
+                <div class="col-md-4">
+                    <input type="text" class="form-control" id="searchInput" placeholder="Search by name or email..." />
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select" id="departmentFilter">
+                        <option value="">All Departments</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select" id="positionFilter">
+                        <option value="">All Positions</option>
+                        <option value="CEO/GM">CEO/GM</option>
+                        <option value="Secretary">Secretary</option>
+                        <option value="HR">HR</option>
+                        <option value="Employee">Employee</option>
+                    </select>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>Name</th><th>Position</th><th>Department</th><th>Reports To</th><th>Clients</th><th>Actions</th></tr></thead>
+                    <tbody id="listBody"></tbody>
+                </table>
+            </div>
+            <nav><ul class="pagination justify-content-end mt-3" id="pagination"></ul></nav>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener('DOMContentLoaded', initUser);
+let currentPage = 1;
+
+// Load departments for filter
+(async () => {
+    const depts = await API.get('/api/employees/departments');
+    if (!depts) return;
+    document.getElementById('departmentFilter').innerHTML =
+        '<option value="">All Departments</option>' +
+        depts.map(d => `<option value="${d}">${d}</option>`).join('');
+})();
+
+async function load(page = 1) {
+    currentPage = page;
+    const search = document.getElementById('searchInput').value;
+    const dept = document.getElementById('departmentFilter').value;
+    const pos = document.getElementById('positionFilter').value;
+    const params = new URLSearchParams({ page, search, department: dept, position: pos });
+    const data = await API.get('/api/employees?' + params.toString());
+    if (!data) return;
+
+    document.getElementById('totalCount').textContent = data.totalCount + ' employees';
+    const tb = document.getElementById('listBody');
+    if (data.items.length === 0) { tb.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">No employees found</td></tr>'; return; }
+
+    const posClass = { 'CEO/GM':'danger', 'General Manager':'danger', 'Secretary':'warning', 'HR':'info', 'Employee':'secondary' };
+    tb.innerHTML = data.items.map(e => `<tr>
+        <td><a href="/EmployeesMvc/Detail/${e.id}" class="fw-semibold">${e.name}</a></td>
+        <td><span class="badge bg-${posClass[e.position] || 'secondary'}">${e.position}</span></td>
+        <td>${e.department}</td>
+        <td>${e.reportsToName || '<span class="text-muted">—</span>'}</td>
+        <td><span class="badge bg-${e.clientCount > 0 ? 'primary' : 'secondary'}">${e.clientCount}</span></td>
+        <td>
+            <a href="/EmployeesMvc/Edit/${e.id}" class="btn btn-outline-primary btn-sm">Edit</a>
+        </td>
+    </tr>`).join('');
+
+    renderPagination(data);
+}
+
+function renderPagination(data) {
+    const ul = document.getElementById('pagination');
+    if (data.totalPages <= 1) { ul.innerHTML = ''; return; }
+    let html = '';
+    for (let i = 1; i <= data.totalPages; i++)
+        html += `<li class="page-item${i===data.page?' active':''}"><a class="page-link" href="#" data-page="${i}">${i}</a></li>`;
+    ul.innerHTML = html;
+    ul.querySelectorAll('.page-link').forEach(a => a.onclick = e => { e.preventDefault(); load(parseInt(a.dataset.page)); });
+}
+
+function debounce(fn, ms) { let t; return () => { clearTimeout(t); t = setTimeout(fn, ms); }; }
+document.getElementById('searchInput').oninput = debounce(() => load(1), 400);
+document.getElementById('departmentFilter').onchange = () => load(1);
+document.getElementById('positionFilter').onchange = () => load(1);
+load();
+</script>}

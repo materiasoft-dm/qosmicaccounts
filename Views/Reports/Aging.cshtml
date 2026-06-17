@@ -1,0 +1,54 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Aging Report";
+}
+<a class="btn btn-outline-secondary btn-sm mb-3" asp-action="Index"><i class="bi bi-arrow-left"></i> Back to Reports</a>
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Accounts Receivable Aging</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr><th>Customer</th><th>Invoice</th><th>Amount</th><th>Due Date</th><th>Days Past Due</th><th>Bucket</th></tr>
+                </thead>
+                <tbody id="listBody"></tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card-footer bg-white">
+        <div class="row text-center" id="totals"></div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    const data = await API.get('/api/reports/aging');
+    if (!data) return;
+    const tb = document.getElementById('listBody');
+    if (data.length === 0) { tb.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">No outstanding balances</td></tr>'; return; }
+
+    const buckets = { Current:0, '1-30':0, '31-60':0, '61-90':0, '90+':0 };
+    const bucketClass = { Current:'text-success', '1-30':'text-warning', '31-60':'text-danger', '61-90':'text-danger', '90+':'text-danger' };
+
+    tb.innerHTML = data.map(r => {
+        buckets[r.bucket] = (buckets[r.bucket]||0) + r.amount;
+        const daysClass = r.daysPastDue > 60 ? 'text-danger fw-bold' : r.daysPastDue > 0 ? 'text-warning' : 'text-success';
+        return `<tr>
+            <td><a href="/Customers/Detail/${r.customerId}">${r.customerName}</a></td>
+            <td><a href="/Invoices/Detail/${r.invoiceId}">${r.invoiceNumber}</a></td>
+            <td class="fw-bold">${API.formatCurrency(r.amount)}</td>
+            <td>${API.formatDate(r.dueDate)}</td>
+            <td class="${daysClass}">${r.daysPastDue > 0 ? r.daysPastDue + ' days' : 'Not due'}</td>
+            <td><span class="badge bg-secondary">${r.bucket}</span></td>
+        </tr>`;
+    }).join('');
+
+    const total = data.reduce((s, r) => s + r.amount, 0);
+    document.getElementById('totals').innerHTML = Object.entries(buckets).map(([k, v]) =>
+        `<div class="col"><div class="fs-5 fw-bold ${bucketClass[k]}">${API.formatCurrency(v)}</div><div class="text-muted small">${k}</div></div>`
+    ).join('') + `<div class="col"><div class="fs-5 fw-bold">${API.formatCurrency(total)}</div><div class="text-muted small">Total</div></div>`;
+});
+</script>}
